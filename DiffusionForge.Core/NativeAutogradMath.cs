@@ -1935,7 +1935,15 @@ public static unsafe partial class NativeAutogradMath
         File.Move(tmp, full, overwrite: true);
     }
 
-    public static Dictionary<string, string> LoadSafeTensorsIntoParams(string path, IReadOnlyList<NativeParam> parameters, bool loadIntoEma = false)
+    public static float ComputeEmaDecay(int step, float targetDecay)
+    {
+        float clampedTarget = Math.Clamp(targetDecay, 0f, 0.99999f);
+        float s = Math.Max(0, step);
+        return MathF.Min(clampedTarget, (1f + s) / (10f + s));
+    }
+
+    public static Dictionary<string, string> LoadSafeTensorsIntoParams(
+        string path, IReadOnlyList<NativeParam> parameters, bool loadIntoEma = false, bool loadIntoLive = true)
     {
         var rep = CheckpointInspector.Inspect(path);
         var byName = parameters.ToDictionary(p => p.Name, StringComparer.Ordinal);
@@ -1949,7 +1957,8 @@ public static unsafe partial class NativeAutogradMath
             float[] decoded = ScalarMath.DecodeToFloat32(raw, t.Dtype);
             if (decoded.Length == param.Data.Length)
             {
-                Buffer.BlockCopy(decoded, 0, param.Data, 0, decoded.Length * sizeof(float));
+                if (loadIntoLive)
+                    Buffer.BlockCopy(decoded, 0, param.Data, 0, decoded.Length * sizeof(float));
                 if (loadIntoEma && param.Ema is not null)
                     Buffer.BlockCopy(decoded, 0, param.Ema, 0, decoded.Length * sizeof(float));
             }

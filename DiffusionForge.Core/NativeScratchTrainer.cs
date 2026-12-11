@@ -2038,9 +2038,18 @@ public static partial class NativeScratchTrainer
         int startStep = 0;
         bool resumingSameStage = false;
         string latestDit = Path.Combine(outDir, "checkpoints", $"{profile.ModelName}_s{stage}_latest_ema.safetensors");
+        string latestDitLive = Path.Combine(outDir, "checkpoints", $"{profile.ModelName}_s{stage}_latest_live.safetensors");
         string? ditResumePath = null;
-        if (!options.SyntheticSmokeTest && File.Exists(latestDit))
+        string? ditLiveResumePath = null;
+        if (!options.SyntheticSmokeTest && File.Exists(latestDitLive))
+        {
+            ditLiveResumePath = latestDitLive;
+            ditResumePath = File.Exists(latestDit) ? latestDit : latestDitLive;
+        }
+        else if (!options.SyntheticSmokeTest && File.Exists(latestDit))
+        {
             ditResumePath = latestDit;
+        }
         else if (stage > 1)
         {
             string prevStage = Path.Combine(outDir, $"{profile.ModelName}_stage{stage - 1}_ema.safetensors");
@@ -2049,14 +2058,24 @@ public static partial class NativeScratchTrainer
 
         if (ditResumePath is not null)
         {
-            var meta = NativeAutogradMath.LoadSafeTensorsIntoParams(ditResumePath, dit.Parameters, loadIntoEma: true);
+            Dictionary<string, string> meta;
+            if (ditLiveResumePath is not null && !string.Equals(ditLiveResumePath, ditResumePath, StringComparison.OrdinalIgnoreCase))
+            {
+                meta = NativeAutogradMath.LoadSafeTensorsIntoParams(ditLiveResumePath, dit.Parameters, loadIntoEma: false, loadIntoLive: true);
+                NativeAutogradMath.LoadSafeTensorsIntoParams(ditResumePath, dit.Parameters, loadIntoEma: true, loadIntoLive: false);
+            }
+            else
+            {
+                meta = NativeAutogradMath.LoadSafeTensorsIntoParams(ditResumePath, dit.Parameters, loadIntoEma: true, loadIntoLive: true);
+            }
             if (meta.TryGetValue("haven_dit.stage", out string? stgStr) && int.TryParse(stgStr, out int sVal) && sVal == stage)
             {
                 if (meta.TryGetValue("haven_dit.step", out string? stpStr) && int.TryParse(stpStr, out int pStep))
                     startStep = pStep;
                 resumingSameStage = true;
             }
-            log?.Report($"[Native C# DiT S{stage}] Loaded weights from {Path.GetFileName(ditResumePath)} (start_step={startStep:N0}/{maxSteps:N0}).");
+            string modeNote = ditLiveResumePath is not null ? "live+EMA" : "EMA-only";
+            log?.Report($"[Native C# DiT S{stage}] Loaded {modeNote} weights from {Path.GetFileName(ditLiveResumePath ?? ditResumePath)} (start_step={startStep:N0}/{maxSteps:N0}).");
         }
 
         NativeCleanRoomVae? vae = null;
@@ -2117,9 +2136,23 @@ public static partial class NativeScratchTrainer
                 textEnc = new NativeCleanRoomTextEncoder(tokenizer.Vocab.Count, profile.CleanRoomTextDim, profile.CleanRoomTextDepth, profile.CleanRoomTextHeads, profile.MaxTextTokens);
                 if (ditResumePath is not null)
                 {
-                    string rTxt = ditResumePath.Replace("_ema.safetensors", "_text_ema.safetensors", StringComparison.OrdinalIgnoreCase);
-                    if (File.Exists(rTxt))
-                        NativeAutogradMath.LoadSafeTensorsIntoParams(rTxt, textEnc.Parameters, loadIntoEma: true);
+                    string rTxtEma = ditResumePath.Replace("_ema.safetensors", "_text_ema.safetensors", StringComparison.OrdinalIgnoreCase);
+                    string rTxtLive = ditLiveResumePath is not null
+                        ? ditLiveResumePath.Replace("_live.safetensors", "_text_live.safetensors", StringComparison.OrdinalIgnoreCase)
+                        : Path.Combine(outDir, "checkpoints", $"{profile.ModelName}_s{stage}_latest_text_live.safetensors");
+                    if (File.Exists(rTxtLive) && File.Exists(rTxtEma))
+                    {
+                        NativeAutogradMath.LoadSafeTensorsIntoParams(rTxtLive, textEnc.Parameters, loadIntoEma: false, loadIntoLive: true);
+                        NativeAutogradMath.LoadSafeTensorsIntoParams(rTxtEma, textEnc.Parameters, loadIntoEma: true, loadIntoLive: false);
+                    }
+                    else if (File.Exists(rTxtLive))
+                    {
+                        NativeAutogradMath.LoadSafeTensorsIntoParams(rTxtLive, textEnc.Parameters, loadIntoEma: true, loadIntoLive: true);
+                    }
+                    else if (File.Exists(rTxtEma))
+                    {
+                        NativeAutogradMath.LoadSafeTensorsIntoParams(rTxtEma, textEnc.Parameters, loadIntoEma: true, loadIntoLive: true);
+                    }
                 }
 
                 if (!string.IsNullOrWhiteSpace(options.ValidationPrompt))
@@ -2151,7 +2184,7 @@ public static partial class NativeScratchTrainer
                 EventType = "start", Phase = "dit", Stage = stage, Step = startStep, TotalSteps = maxSteps, Parameters = dit.ParameterCount
             }, outDir, telemetry);
 
-            log?.Report($"[Kernel] Device: {computeTag} | DiT {dit.ParameterCount / 1e6:0.0}M params ({profile.LatentChannels}-ch) | res={resolution}px ({latSide}x{latSide} lat) | batch=1x{effBatch} | latent_cache={(latentCache is not null ? "ON(.dflat)" : "LIVE_VAE")} | aspect_buckets={(useAspectBucket ? "ON" : "OFF")} | shifted_rf=ON | priors={(injectCalibration ? "ON(3%)" : "OFF")} | smart_aug={(smartAug ? "ON" : "OFF")}.");
+            log?.Report($"[Kernel] Device: {computeTag} | DiT {dit.ParameterCount / 1e6:0.0}M params ({profile.LatentChannels}-ch) | res={resolution}px ({latSide}x{latSide} lat) | batch=1x{effBatch} | latent_cache={(latentCache is not null ? "ON(.dflat)" : "LIVE_VAE")} | aspect_buckets={(useAspectBucket ? "ON" : "OFF")} | shifted_rf=ON | ema_warmup=ON(target={profile.EmaDecay:0.####}) | priors={(injectCalibration ? "ON(3%)" : "OFF")} | smart_aug={(smartAug ? "ON" : "OFF")}.");
 
             int warmup = Math.Min(500, Math.Max(10, maxSteps / 20));
             var sw = Stopwatch.StartNew();
@@ -2238,8 +2271,9 @@ public static partial class NativeScratchTrainer
                 NativeAutogradMath.AdamWStep(allTrainable, step, lr, beta1: 0.9f, beta2: 0.95f, weightDecay: (float)profile.WeightDecay);
                 foreach (var p in allTrainable) p.ZeroGrad();
 
-                dit.UpdateEma((float)profile.EmaDecay);
-                textEnc?.UpdateEma((float)profile.EmaDecay);
+                float emaDecay = NativeAutogradMath.ComputeEmaDecay(step, (float)profile.EmaDecay);
+                dit.UpdateEma(emaDecay);
+                textEnc?.UpdateEma(emaDecay);
                 stepsThisRun++;
 
                 string samplePath = "";
@@ -2397,7 +2431,9 @@ public static partial class NativeScratchTrainer
         string ckptDir = Path.Combine(outDir, "checkpoints");
         Directory.CreateDirectory(ckptDir);
         string latestDit = Path.Combine(ckptDir, $"{modelName}_s{stage}_latest_ema.safetensors");
+        string latestDitLive = Path.Combine(ckptDir, $"{modelName}_s{stage}_latest_live.safetensors");
         var dMeta = dit.BuildMetadata(modelName, step, stage);
+        NativeAutogradMath.SaveSafeTensorsAtomic(latestDitLive, dit.Parameters, dMeta, useEma: false, asBf16: false);
         NativeAutogradMath.SaveSafeTensorsAtomic(latestDit, dit.Parameters, dMeta, useEma: true, asBf16: true);
         if (savePeriodicStepFile)
         {
@@ -2407,6 +2443,7 @@ public static partial class NativeScratchTrainer
         if (textEnc is not null)
         {
             var tMeta = textEnc.BuildMetadata(modelName);
+            NativeAutogradMath.SaveSafeTensorsAtomic(Path.Combine(ckptDir, $"{modelName}_s{stage}_latest_text_live.safetensors"), textEnc.Parameters, tMeta, useEma: false, asBf16: false);
             NativeAutogradMath.SaveSafeTensorsAtomic(Path.Combine(ckptDir, $"{modelName}_s{stage}_latest_text_ema.safetensors"), textEnc.Parameters, tMeta, useEma: true, asBf16: false);
             if (savePeriodicStepFile)
             {

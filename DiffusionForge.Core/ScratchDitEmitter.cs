@@ -1922,21 +1922,27 @@ public static class ScratchDitEmitter
                     _clear_stop_sentinel(out_dir)
 
                 model = HavenDiT(cfg).to(device=device, dtype=param_dtype)
+                ema_model = copy.deepcopy(model).eval()
+                ema_model.requires_grad_(False)
                 start_step = 0
                 latest_dit = out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_ema.safetensors"
+                latest_dit_live = out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_live.safetensors"
                 dit_resume_path = Path(args.resume_from) if (args.resume_from and Path(args.resume_from).exists()) else (latest_dit if (not args.synthetic and latest_dit.exists()) else None)
+                dit_live_resume_path = None if args.resume_from else (latest_dit_live if (not args.synthetic and latest_dit_live.exists()) else None)
                 resuming_same_stage = False
-                if dit_resume_path is not None:
-                    with safe_open(str(dit_resume_path), framework="pt", device="cpu") as sf:
+                if dit_live_resume_path is not None or dit_resume_path is not None:
+                    meta_src = dit_live_resume_path or dit_resume_path
+                    with safe_open(str(meta_src), framework="pt", device="cpu") as sf:
                         dmeta = sf.metadata() or {}
-                    model.load_state_dict(load_file(str(dit_resume_path), device="cpu"), strict=True)
+                    model.load_state_dict(load_file(str(meta_src), device="cpu"), strict=True)
+                    ema_src = dit_resume_path or dit_live_resume_path
+                    ema_model.load_state_dict(load_file(str(ema_src), device="cpu"), strict=True)
                     if int(dmeta.get("haven_dit.stage", "0") or "0") == args.stage:
                         start_step = int(dmeta.get("haven_dit.step", "0") or "0")
                         resuming_same_stage = True
                     if rank == 0:
-                        print(f"[DiT S{args.stage}] Loaded weights from {dit_resume_path.name} (start_step={start_step:,}/{max_steps:,}).", flush=True)
-                ema_model = copy.deepcopy(model).eval()
-                ema_model.requires_grad_(False)
+                        mode_note = "live+EMA" if (dit_live_resume_path is not None and dit_resume_path is not None) else "EMA-only"
+                        print(f"[DiT S{args.stage}] Loaded {mode_note} weights from {meta_src.name} (start_step={start_step:,}/{max_steps:,}).", flush=True)
 
                 vae, text_enc, ema_text, tokenizer, text_cfg = None, None, None, None, None
                 clean_stream, dflat_stream, val_prompts = None, None, []
@@ -1988,12 +1994,17 @@ public static class ScratchDitEmitter
 
                     text_cfg = CleanRoomTextConfig(vocab_size=len(tokenizer.vocab), hidden_dim=int(raw_cfg.get("cleanroom_text_dim", {{p.CleanRoomTextDim}})), depth=int(raw_cfg.get("cleanroom_text_depth", {{p.CleanRoomTextDepth}})), num_heads=int(raw_cfg.get("cleanroom_text_heads", {{p.CleanRoomTextHeads}})), max_tokens=cfg.max_text_tokens)
                     text_enc = CleanRoomTextEncoder(text_cfg).to(device=device, dtype=torch.float32)
-                    if dit_resume_path is not None:
-                        rtxt = dit_resume_path.with_name(dit_resume_path.name.replace("_ema.safetensors", "_text_ema.safetensors"))
-                        if rtxt.exists():
-                            text_enc.load_state_dict(load_file(str(rtxt), device="cpu"), strict=False)
                     ema_text = copy.deepcopy(text_enc).eval()
                     ema_text.requires_grad_(False)
+                    if dit_live_resume_path is not None or dit_resume_path is not None:
+                        rtxt_ema = dit_resume_path.with_name(dit_resume_path.name.replace("_ema.safetensors", "_text_ema.safetensors")) if dit_resume_path is not None else None
+                        rtxt_live = dit_live_resume_path.with_name(dit_live_resume_path.name.replace("_live.safetensors", "_text_live.safetensors")) if dit_live_resume_path is not None else None
+                        live_src = rtxt_live if (rtxt_live is not None and rtxt_live.exists()) else (rtxt_ema if (rtxt_ema is not None and rtxt_ema.exists()) else None)
+                        ema_src = rtxt_ema if (rtxt_ema is not None and rtxt_ema.exists()) else live_src
+                        if live_src is not None:
+                            text_enc.load_state_dict(load_file(str(live_src), device="cpu"), strict=False)
+                        if ema_src is not None:
+                            ema_text.load_state_dict(load_file(str(ema_src), device="cpu"), strict=False)
                     val_prompts = [args.val_prompt] if args.val_prompt else (clean_loader.sample_captions(4) if clean_loader.has_data() else [])
                     while len(val_prompts) < 4:
                         val_prompts.append(val_prompts[0] if val_prompts else "training sample")
@@ -2125,9 +2136,10 @@ public static class ScratchDitEmitter
                             opt.step()
                         opt.zero_grad(set_to_none=True)
 
-                        update_ema(ema_model, model, {{emaDecay}})
+                        ema_decay_step = min(float({{emaDecay}}), (1.0 + step) / (10.0 + step))
+                        update_ema(ema_model, model, ema_decay_step)
                         if ema_text is not None and text_enc is not None:
-                            update_ema(ema_text, text_enc, {{emaDecay}})
+                            update_ema(ema_text, text_enc, ema_decay_step)
                         steps_this_run += 1
                         last_completed_step = step
                         oom_retries = 0
@@ -2157,9 +2169,11 @@ public static class ScratchDitEmitter
 
                         if rank == 0 and dit_save_every > 0 and step % dit_save_every == 0 and step < max_steps:
                             _save_dit(ema_model, cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_step{step:07d}_ema.safetensors", model_name, step, args.stage)
+                            _save_dit(model, cfg, latest_dit_live, model_name, step, args.stage, as_bf16=False)
                             _save_dit(ema_model, cfg, latest_dit, model_name, step, args.stage)
                             if ema_text is not None and text_cfg is not None:
                                 _save_text(ema_text, text_cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_step{step:07d}_text_ema.safetensors", model_name)
+                                _save_text(text_enc, text_cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_text_live.safetensors", model_name)
                                 _save_text(ema_text, text_cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_text_ema.safetensors", model_name)
                             opt_p = out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_opt.pt"
                             opt_t = opt_p.with_suffix(".pt.tmp")
@@ -2170,8 +2184,10 @@ public static class ScratchDitEmitter
 
                         if not is_tpu and _should_stop(out_dir):
                             if rank == 0:
+                                _save_dit(model, cfg, latest_dit_live, model_name, step, args.stage, as_bf16=False)
                                 _save_dit(ema_model, cfg, latest_dit, model_name, step, args.stage)
                                 if ema_text is not None and text_cfg is not None:
+                                    _save_text(text_enc, text_cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_text_live.safetensors", model_name)
                                     _save_text(ema_text, text_cfg, out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_text_ema.safetensors", model_name)
                                 opt_p = out_dir / "checkpoints" / f"{model_name}_s{args.stage}_latest_opt.pt"
                                 opt_t = opt_p.with_suffix(".pt.tmp")
@@ -2225,10 +2241,11 @@ public static class ScratchDitEmitter
                     emit_event({"event": "done", "phase": "dit", "stage": args.stage, "checkpoint": str(final_dit.resolve())})
 
 
-            def _save_dit(ema_model, cfg, path: Path, name: str, step: int, stage: int) -> None:
+            def _save_dit(ema_model, cfg, path: Path, name: str, step: int, stage: int, as_bf16: bool = True) -> None:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = path.with_suffix(".safetensors.tmp")
-                save_file({k: v.detach().to("cpu", dtype=torch.bfloat16).contiguous() for k, v in ema_model.state_dict().items()}, str(tmp), metadata={"modelspec.title": name, "modelspec.architecture": "haven_dit_rf", "modelspec.prediction_type": "flow_matching", "diffusion.source_architecture": "HavenDit", "haven_dit.stage": str(stage), "haven_dit.step": str(step), "haven_dit.config_json": json.dumps(cfg.to_dict())})
+                out_dtype = torch.bfloat16 if as_bf16 else torch.float32
+                save_file({k: v.detach().to("cpu", dtype=out_dtype).contiguous() for k, v in ema_model.state_dict().items()}, str(tmp), metadata={"modelspec.title": name, "modelspec.architecture": "haven_dit_rf", "modelspec.prediction_type": "flow_matching", "diffusion.source_architecture": "HavenDit", "haven_dit.stage": str(stage), "haven_dit.step": str(step), "haven_dit.config_json": json.dumps(cfg.to_dict())})
                 tmp.replace(path)
 
 

@@ -44,6 +44,7 @@ public static class TestRunner
             Test("NativeGpuComputeProbeAndSpirvBytecodeValidation", TestNativeGpuComputeAndSpirv);
             Test("NativePatchGanLaplacianTimestepShiftAndAspectBuckets", TestPatchGanLaplacianShiftAndBuckets);
             Test("CleanRoom16ChVaeLatentPrecacheAspectBucketEndToEnd", () => TestCleanRoom16ChPrecacheAspectBucketEndToEndAsync(tempRoot).GetAwaiter().GetResult());
+            Test("EmaWarmupAndLosslessLiveEmaCheckpointRoundTrip", () => TestEmaWarmupAndLosslessResume(tempRoot));
         }
         finally
         {
@@ -1583,6 +1584,42 @@ public static class TestRunner
         });
         Assert(pkg.IncludedDit && pkg.IncludedVae && pkg.IncludedTextEncoder && File.Exists(bundleGguf),
             "Failed to package 16-ch Clean-Room model into HavenBundle + GGUF");
+    }
+
+    private static void TestEmaWarmupAndLosslessResume(string root)
+    {
+        // 1. Verify EMA warmup ramps smoothly and eliminates step-0 random init ghosting.
+        float d1 = NativeAutogradMath.ComputeEmaDecay(1, 0.9999f);
+        float d100 = NativeAutogradMath.ComputeEmaDecay(100, 0.9999f);
+        float d1000 = NativeAutogradMath.ComputeEmaDecay(1000, 0.9999f);
+        float d200000 = NativeAutogradMath.ComputeEmaDecay(200000, 0.9999f);
+        Assert(d1 < 0.25f, $"Step-1 EMA decay too high: {d1}");
+        Assert(d100 > 0.90f && d100 < 0.93f, $"Step-100 EMA decay out of range: {d100}");
+        Assert(d1000 > 0.985f && d1000 < 0.995f, $"Step-1000 EMA decay out of range: {d1000}");
+        Assert(MathF.Abs(d200000 - 0.9999f) < 1e-6f, $"Long-horizon EMA decay should clamp to target 0.9999, got {d200000}");
+
+        var p = new NativeParam("w", [4], [0f, 0f, 0f, 0f]);
+        p.InitEma();
+        for (int i = 0; i < 4; i++) p.Data[i] = 1.0f;
+        for (int step = 1; step <= 1000; step++)
+            p.UpdateEma(NativeAutogradMath.ComputeEmaDecay(step, 0.9999f));
+        Assert(p.Ema![0] > 0.999f, $"Expected warmed EMA to track live weights (>0.999) by step 1000, got {p.Ema![0]}");
+
+        // 2. Verify independent Live vs EMA SafeTensors load (lossless resume).
+        var pSave = new NativeParam("w", [4], [2.5f, -1.25f, 0.75f, 4.0f]);
+        pSave.InitEma();
+        pSave.Ema![0] = 1.0f; pSave.Ema[1] = -0.5f; pSave.Ema[2] = 0.25f; pSave.Ema[3] = 2.0f;
+        string livePath = Path.Combine(root, "resume_live.safetensors");
+        string emaPath = Path.Combine(root, "resume_ema.safetensors");
+        NativeAutogradMath.SaveSafeTensorsAtomic(livePath, [pSave], new(), useEma: false, asBf16: false);
+        NativeAutogradMath.SaveSafeTensorsAtomic(emaPath, [pSave], new(), useEma: true, asBf16: true);
+
+        var pLoad = new NativeParam("w", [4], [0f, 0f, 0f, 0f]);
+        pLoad.InitEma();
+        NativeAutogradMath.LoadSafeTensorsIntoParams(livePath, [pLoad], loadIntoEma: false, loadIntoLive: true);
+        NativeAutogradMath.LoadSafeTensorsIntoParams(emaPath, [pLoad], loadIntoEma: true, loadIntoLive: false);
+        Assert(MathF.Abs(pLoad.Data[0] - 2.5f) < 1e-5f && MathF.Abs(pLoad.Data[1] - (-1.25f)) < 1e-5f, "Live FP32 weights did not restore losslessly");
+        Assert(MathF.Abs(pLoad.Ema![0] - 1.0f) < 0.02f && MathF.Abs(pLoad.Ema[3] - 2.0f) < 0.02f, "EMA weights did not restore independently");
     }
 
     private static void WriteSyntheticSafeTensors(
