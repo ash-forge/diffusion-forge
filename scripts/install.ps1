@@ -3,7 +3,7 @@
 #
 # Diffusion Forge Windows x64 1-Line Installer (WPF Desktop Studio + CLI + Headless API Server)
 # Usage:
-#   irm https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/ash-forge/diffusion-forge/main/scripts/install.ps1 | iex
 
 param(
   [string]$Version = "latest",
@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "ssfdre38/diffusion-forge"
+$Repo = "ash-forge/diffusion-forge"
 $StartMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Diffusion Forge"
 
 function Remove-FromUserPath([string]$Dir) {

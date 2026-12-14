@@ -6,7 +6,7 @@
 
 Build a **brand-new image generation model completely from scratch using your own training images** — without downloading someone else's pretrained checkpoint or drowning in Python glue scripts.
 
-Part of the **Ash Forge** model creation suite ([ash-forge.com](https://ash-forge.com)) alongside [`model-studio-ide`](https://github.com/ash-forge/model-studio-ide) (LLMs), [`lora-forge`](https://github.com/ssfdre38/lora-forge) (LoRA adapters), and [`vocal-forge`](https://github.com/ssfdre38/vocal-forge) (Voice models) — dedicated 100% to **from-scratch image model creation**.
+Part of the **Ash Forge** model creation suite ([ash-forge.com](https://ash-forge.com)) alongside [`model-studio-ide`](https://github.com/ash-forge/model-studio-ide) (LLMs), [`lora-forge`](https://github.com/ash-forge/lora-forge) (LoRA adapters), and [`vocal-forge`](https://github.com/ash-forge/vocal-forge) (Voice models) — dedicated 100% to **from-scratch image model creation**.
 
 ## 100% Zero-Python Native `.NET 10` Architecture
 
@@ -61,14 +61,14 @@ Every single step of the **Clean-Room From-Scratch** workflow now runs **100% na
 
 ## Install
 
-- **Windows Desktop Installer (Recommended)**: Download `DiffusionForge-Setup-v0.5.0-win-x64.exe` from [GitHub Releases](https://github.com/ssfdre38/diffusion-forge/releases/latest) (zero `.NET` or Python install required; includes `DiffusionForge.exe` WPF Studio + `diffusion-forge.exe` CLI + PATH integration + `.dfproj.json` association).
+- **Windows Desktop Installer (Recommended)**: Download `DiffusionForge-Setup-v0.5.0-win-x64.exe` from [GitHub Releases](https://github.com/ash-forge/diffusion-forge/releases/latest) (zero `.NET` or Python install required; includes `DiffusionForge.exe` WPF Studio + `diffusion-forge.exe` CLI + PATH integration + `.dfproj.json` association).
 - **Windows 1-Line PowerShell Installer (SHA-256 Verified)**:
   ```powershell
-  irm https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.ps1 | iex
+  irm https://raw.githubusercontent.com/ash-forge/diffusion-forge/main/scripts/install.ps1 | iex
   ```
 - **Linux x64 1-Line Installer (SHA-256 Verified)**:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/ash-forge/diffusion-forge/main/scripts/install.sh | bash
   ```
 - **Ash Forge Orchestrator**: Install, update, and launch Diffusion Forge in Desktop, Web, or Both mode alongside Vocal Forge, LoRA Forge, and ModelStudio IDE from the unified **Ash Forge** hub.
 

@@ -40,7 +40,7 @@ and GGUF v3 weights produced by Diffusion Forge belong 100% to you under whateve
 license you choose - even under GNU AGPLv3.
 
 Commercial & Resell Licensing: ssfdre38@gmail.com
-Official Repository          : https://github.com/ssfdre38/diffusion-forge
+Official Repository          : https://github.com/ash-forge/diffusion-forge
 
 ============================================================
 SECTION 1 - COMMERCIAL LICENSE (COMMERCIAL_LICENSE.md)

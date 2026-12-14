@@ -8,9 +8,9 @@
     <AssemblyVersion>0.5.0.0</AssemblyVersion>
     <FileVersion>0.5.0.0</FileVersion>
     <InformationalVersion>0.5.0</InformationalVersion>
-    <RepositoryUrl>https://github.com/ssfdre38/diffusion-forge</RepositoryUrl>
+    <RepositoryUrl>https://github.com/ash-forge/diffusion-forge</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/ssfdre38/diffusion-forge</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/ash-forge/diffusion-forge</PackageProjectUrl>
     <Description>Zero-dependency .NET 10 From-Scratch Image Model Studio: dataset curation/sharding, Vision captioning, Clean-Room KL-VAE + Tokenizer/Text Transformer + Rectified Flow DiT training, live generation, and SafeTensors/GGUF packaging.</Description>
     <Deterministic>true</Deterministic>
     <Features>strict</Features>
@@ -18,9 +18,9 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="SPDX-License-Identifier" Value="AGPL-3.0-only OR LicenseRef-DiffusionForge-Commercial" />
-    <AssemblyMetadata Include="LicenseUrl" Value="https://github.com/ssfdre38/diffusion-forge/blob/main/LICENSE" />
-    <AssemblyMetadata Include="CommercialLicenseUrl" Value="https://github.com/ssfdre38/diffusion-forge/blob/main/COMMERCIAL_LICENSE.md" />
-    <AssemblyMetadata Include="ResellLicenseUrl" Value="https://github.com/ssfdre38/diffusion-forge/blob/main/RESELL_COMMERCIAL_LICENSE.md" />
+    <AssemblyMetadata Include="LicenseUrl" Value="https://github.com/ash-forge/diffusion-forge/blob/main/LICENSE" />
+    <AssemblyMetadata Include="CommercialLicenseUrl" Value="https://github.com/ash-forge/diffusion-forge/blob/main/COMMERCIAL_LICENSE.md" />
+    <AssemblyMetadata Include="ResellLicenseUrl" Value="https://github.com/ash-forge/diffusion-forge/blob/main/RESELL_COMMERCIAL_LICENSE.md" />
   </ItemGroup>
 
   <!-- Ensure every compiled/published binary distribution ships mandatory AGPLv3 & Commercial notices -->

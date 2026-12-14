@@ -52,6 +52,6 @@ To apply for commercial resale, marketplace listing, white-label hosting, or OEM
 
 - **Licensor:** Daniel Elliott (Barrer Software)
 - **Email:** `ssfdre38@gmail.com` (Subject: `Diffusion Forge Resell Commercial License Inquiry`)
-- **Repository:** https://github.com/ssfdre38/diffusion-forge
+- **Repository:** https://github.com/ash-forge/diffusion-forge
 
 Include your legal entity name, marketplace/platform or product URL, exact packaging/distribution mechanism (paid agent skill, metered API/MCP proxy, SaaS portal, or OEM bundle), proposed pricing model, and projected customer/invocation volume. **No resale or proprietary redistribution rights are granted until a written agreement is countersigned by Daniel Elliott.**

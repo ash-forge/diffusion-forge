@@ -4,11 +4,11 @@
 #
 # Diffusion Forge Linux x64 Installer (CLI + Headless Training & OpenAI Server)
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/ash-forge/diffusion-forge/main/scripts/install.sh | bash
 
 set -euo pipefail
 
-REPO="ssfdre38/diffusion-forge"
+REPO="ash-forge/diffusion-forge"
 VERSION="${DIFFUSIONFORGE_VERSION:-latest}"
 SYSTEM_INSTALL=0
 UNINSTALL=0

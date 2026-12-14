@@ -50,7 +50,7 @@ To request commercial pricing, evaluation terms, or an enterprise licensing agre
 
 - **Copyright Holder:** Daniel Elliott (Barrer Software)
 - **Email:** `ssfdre38@gmail.com` (Subject: `Diffusion Forge Commercial License Inquiry`)
-- **Repository:** https://github.com/ssfdre38/diffusion-forge
+- **Repository:** https://github.com/ash-forge/diffusion-forge
 
 Please include a brief description of your deployment model (embedded desktop, internal studio pipeline, or hosted API/agent backend), expected user or compute scale, and whether you require enterprise support or custom architecture targets.
 

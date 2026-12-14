@@ -29,6 +29,6 @@ Report security issues privately to:
 
 - **Security Contact:** Daniel Elliott (Barrer Software)
 - **Email:** `ssfdre38@gmail.com` (Subject: `[SECURITY] Diffusion Forge Vulnerability Report`)
-- **Repository:** https://github.com/ssfdre38/diffusion-forge
+- **Repository:** https://github.com/ash-forge/diffusion-forge
 
 Include reproduction steps, affected component/commit hash, and any suggested mitigation. We aim to acknowledge reports within 72 hours.
