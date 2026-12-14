@@ -8,3 +8,4 @@ publish/
 dist/
 output/
 staging/
+installer/INSTALLER_LICENSE.txt

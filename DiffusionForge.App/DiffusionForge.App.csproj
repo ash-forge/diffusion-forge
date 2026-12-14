@@ -12,6 +12,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>DiffusionForge</AssemblyName>
     <RootNamespace>DiffusionForge.App</RootNamespace>
+    <ApplicationIcon>..\assets\diffusion-forge.ico</ApplicationIcon>
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 

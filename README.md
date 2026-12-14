@@ -6,7 +6,7 @@
 
 Build a **brand-new image generation model completely from scratch using your own training images** — without downloading someone else's pretrained checkpoint or drowning in Python glue scripts.
 
-Sibling pillar alongside `model-studio-ide` (LLMs) and [`lora-forge`](https://github.com/ssfdre38/lora-forge) (LoRA adapters), dedicated 100% to **from-scratch image model creation**.
+Part of the **Ash Forge** model creation suite ([ash-forge.com](https://ash-forge.com)) alongside [`model-studio-ide`](https://github.com/ash-forge/model-studio-ide) (LLMs), [`lora-forge`](https://github.com/ssfdre38/lora-forge) (LoRA adapters), and [`vocal-forge`](https://github.com/ssfdre38/vocal-forge) (Voice models) — dedicated 100% to **from-scratch image model creation**.
 
 ## 100% Zero-Python Native `.NET 10` Architecture
 
@@ -59,6 +59,19 @@ Every single step of the **Clean-Room From-Scratch** workflow now runs **100% na
 5. **Package & Export (`package`, `inspect`, `export-gguf`)**:
    - Streams your trained `HavenDiT` EMA + `CleanRoomVAE` + `CleanRoomTextEncoder` + `tokenizer.json` into a single portable **`HavenBundle` `.safetensors`** file (zero-copy inspectable, directly runnable by the Native C# generator!) and optionally exports constant-RAM 2-pass **Native GGUF v3 (`Q8_0`/`BF16`/`F16`/`F32`)** with float precision guards.
 
+## Install
+
+- **Windows Desktop Installer (Recommended)**: Download `DiffusionForge-Setup-v0.5.0-win-x64.exe` from [GitHub Releases](https://github.com/ssfdre38/diffusion-forge/releases/latest) (zero `.NET` or Python install required; includes `DiffusionForge.exe` WPF Studio + `diffusion-forge.exe` CLI + PATH integration + `.dfproj.json` association).
+- **Windows 1-Line PowerShell Installer (SHA-256 Verified)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.ps1 | iex
+  ```
+- **Linux x64 1-Line Installer (SHA-256 Verified)**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/ssfdre38/diffusion-forge/main/scripts/install.sh | bash
+  ```
+- **Ash Forge Orchestrator**: Install, update, and launch Diffusion Forge in Desktop, Web, or Both mode alongside Vocal Forge, LoRA Forge, and ModelStudio IDE from the unified **Ash Forge** hub.
+
 ## Quick Start
 
 ```bash
@@ -90,9 +103,8 @@ dotnet run -- generate ./my_model/out/my_model_bundle.safetensors --prompt "port
 # 6. Serve your trained model over an OpenAI-compatible Native HTTP API (Zero Python!)
 dotnet run -- serve ./my_model/out/my_model_bundle.safetensors --port 18810 --api-key "my-secret-key"
 
-# 7. Publish standalone Release binaries (Windows Studio + CLI, or Linux CLI)
-.\publish.ps1                                                       # -> dist/win-x64/
-.\publish.ps1 -Runtime linux-x64                                    # -> dist/linux-x64/
+# 7. Publish self-contained Release bundles, Inno Setup installer & SHA256SUMS.txt
+.\publish.ps1                                                       # -> dist/DiffusionForge-Setup-v0.5.0-win-x64.exe + zips + SHA256SUMS.txt
 ```
 
 ## Built-In Native HTTP API (`serve`)
