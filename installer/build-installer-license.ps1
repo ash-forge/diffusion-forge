@@ -39,7 +39,7 @@ Curated image shards, captions, .dflat latent caches, HavenBundle .safetensors,
 and GGUF v3 weights produced by Diffusion Forge belong 100% to you under whatever
 license you choose - even under GNU AGPLv3.
 
-Commercial & Resell Licensing: ssfdre38@gmail.com
+Commercial & Resell Licensing: sales@barrersoftware.com
 Official Repository          : https://github.com/ash-forge/diffusion-forge
 
 ============================================================
